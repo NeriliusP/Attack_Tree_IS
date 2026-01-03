@@ -54,15 +54,12 @@ class newTreeWindow:
             self.name_entry.delete(0, tk.END)
         else:
             temp = tempTree(tree_name)
-            # Release the grab before withdrawing so the child can set a new grab
             self.window.grab_release()
             self.window.withdraw()
 
             creator = treeCreate(self.window, temp)
-            # Wait until creator closes
             self.window.wait_window(creator.subwin)
 
-            # Return to name entry window and reassert grab (modal)
             self.window.deiconify()
             self.window.lift()
             self.window.focus_force()
@@ -126,7 +123,6 @@ class treeCreate:
         tk.Label(self.subwin, text=f"Kuriamas medis: {self.temp_tree.name}",
                  font=("Arial", 12, "bold")).pack(pady=10)
 
-        # Display mode
         mode_frame = tk.Frame(self.subwin)
         mode_frame.pack(side="top", pady=5)
         tk.Label(mode_frame, text="Rodymas:").pack(side="left")
@@ -136,7 +132,6 @@ class treeCreate:
         tk.Radiobutton(mode_frame, text="Sąrašas", variable=self.display_mode, value="list",
                        command=self.refresh_view).pack(side="left", padx=4)
 
-        # Label checkboxes
         checkbox_frame = tk.Frame(self.subwin)
         checkbox_frame.pack(side="top", fill="x", pady=5, padx=10)
         self.show_price = tk.BooleanVar(value=False)
@@ -153,23 +148,19 @@ class treeCreate:
         tk.Checkbutton(checkbox_frame, text="Reikalingas įrankis", variable=self.show_tools,
                        command=update_tree_display).pack(side="left", padx=5)
 
-        # Display area
         self.display_frame = tk.Frame(self.subwin, bg="white")
         self.display_frame.pack(side="top", fill="both", expand=True, pady=10)
 
-        # Context menu
         self.context_menu = tk.Menu(self.subwin, tearoff=0)
         self.context_menu.add_command(label="Pridėti šaką", command=lambda: self.add_branch(self.selected_node_id))
         self.context_menu.add_command(label="Redaguoti šaką", command=self.right_click_modify_branch)
         self.context_menu.add_command(label="Pašalinti šaką", command=self.right_click_delete_branch)
 
-        # State
         self.node_positions = {}
         self.scale = 1.0
         self._drag_data = {"x": 0, "y": 0}
         self.selected_node_id = None
 
-        # Buttons
         button_frame = tk.Frame(self.subwin)
         button_frame.pack(side="bottom", pady=5)
         self.branch_btn = tk.Button(button_frame, text="Pridėti šaką", command=lambda: self.add_branch())
@@ -184,12 +175,9 @@ class treeCreate:
         for b in [self.branch_btn, self.modify_btn, self.delete_btn, self.desc_btn, self.save_btn]:
             b.pack(side="left", padx=10)
 
-        # Build initial view
         self.refresh_view()
 
-    # --------------- Utility ---------------
     def reassert_modal(self):
-        # Ensure this window stays modal/focused after closing child dialogs
         try:
             self.subwin.grab_set()
             self.subwin.lift()
@@ -197,9 +185,7 @@ class treeCreate:
         except Exception:
             pass
 
-    # --------------- View management ---------------
     def refresh_view(self):
-        # Clear view
         for w in self.display_frame.winfo_children():
             w.destroy()
         self.node_positions.clear()
@@ -227,7 +213,6 @@ class treeCreate:
             self.draw_tree()
 
         else:
-            # List view (Treeview)
             tv_container = tk.Frame(self.display_frame)
             tv_container.pack(fill="both", expand=True)
 
@@ -237,7 +222,6 @@ class treeCreate:
             self.treeview.pack(side="left", fill="both", expand=True)
             vsb.pack(side="right", fill="y")
 
-            # Build children mapping
             children_map = {}
             for b in self.temp_tree.branches:
                 parent = b.get('parentID') if b.get('parentID') is not None else None
@@ -257,7 +241,6 @@ class treeCreate:
                 return " | ".join(parts)
 
             def insert_children(parent_id, tv_parent):
-                # Sort by name for stable ordering
                 for b in sorted(children_map.get(parent_id, []), key=lambda x: x['branch_name'].lower()):
                     iid = b['branchID']
                     text = label_for(b)
@@ -267,7 +250,6 @@ class treeCreate:
 
             insert_children(None, root_item)
 
-            # Selection enables modify/delete
             def on_tv_select(event=None):
                 sel = self.treeview.selection()
                 if not sel:
@@ -286,7 +268,6 @@ class treeCreate:
 
             self.treeview.bind("<<TreeviewSelect>>", on_tv_select)
 
-            # Right-click context menu on list view
             def on_tv_right_click(event):
                 item = self.treeview.identify_row(event.y)
                 if item:
@@ -310,18 +291,15 @@ class treeCreate:
 
             self.treeview.bind("<Button-3>", on_tv_right_click)
 
-    # --------------- Canvas controls ---------------
     def setup_canvas_controls(self):
         if not hasattr(self, "canvas") or self.canvas is None:
             return
-        # Pan (middle mouse)
         self.canvas.bind("<ButtonPress-2>", self.start_pan)
         self.canvas.bind("<B2-Motion>", self.do_pan)
         self.canvas.bind("<ButtonRelease-2>", self.end_pan)
-        # Zoom (mouse wheel)
-        self.canvas.bind("<MouseWheel>", self.on_zoom)      # Windows/macOS
-        self.canvas.bind("<Button-4>", self.on_zoom)        # Linux scroll up
-        self.canvas.bind("<Button-5>", self.on_zoom)        # Linux scroll down
+        self.canvas.bind("<MouseWheel>", self.on_zoom)
+        self.canvas.bind("<Button-4>", self.on_zoom)
+        self.canvas.bind("<Button-5>", self.on_zoom)
         self._drag_data = {"x": 0, "y": 0}
         self.scale = 1.0
 
@@ -335,7 +313,6 @@ class treeCreate:
         self._drag_data["x"] = event.x
         self._drag_data["y"] = event.y
         self.canvas.move("all", dx, dy)
-        # Update cached positions
         for node_id, data in self.node_positions.items():
             x1, y1, x2, y2, _, _, _, _ = data
             self.node_positions[node_id][:4] = [x1 + dx, y1 + dy, x2 + dx, y2 + dy]
@@ -346,7 +323,6 @@ class treeCreate:
         self._drag_data["y"] = 0
 
     def on_zoom(self, event):
-        # Determine factor
         factor = 1.0
         if hasattr(event, 'delta') and event.delta != 0:
             factor = 1.1 if event.delta > 0 else 0.9
@@ -363,7 +339,6 @@ class treeCreate:
         mouse_x = self.canvas.canvasx(event.x)
         mouse_y = self.canvas.canvasy(event.y)
         self.canvas.scale("all", mouse_x, mouse_y, factor, factor)
-        # Update cached positions and font sizes
         for node_id, data in self.node_positions.items():
             x1, y1, x2, y2, _, text_id, font_obj, base_size = data
             x1 = mouse_x + (x1 - mouse_x) * factor
@@ -375,7 +350,6 @@ class treeCreate:
             self.node_positions[node_id][:4] = [x1, y1, x2, y2]
         self.canvas.configure(scrollregion=self.canvas.bbox("all"))
 
-    # --------------- Canvas interactions ---------------
     def show_context_menu_canvas(self, event):
         canvas_x = self.canvas.canvasx(event.x)
         canvas_y = self.canvas.canvasy(event.y)
@@ -428,10 +402,8 @@ class treeCreate:
                     self.delete_btn.config(state="disabled")
                 break
 
-    # --------------- Save/close ---------------
     def on_close(self):
         self.result = "closed"
-        # Return modality to parent
         parent = self.subwin.master
         try:
             self.subwin.grab_release()
@@ -458,13 +430,11 @@ class treeCreate:
                 VALUES (?, ?, ?, datetime('now'), datetime('now'))
             """, (tree_id, self.temp_tree.name, self.temp_tree.description))
 
-            # Map temp IDs to permanent IDs
             branch_id_map = {}
             for i, b in enumerate(self.temp_tree.branches, 1):
                 permanent_id = f"{tree_id}_b{i}"
                 branch_id_map[b['branchID']] = permanent_id
 
-            # Remap IDs in branches
             for b in self.temp_tree.branches:
                 b['branchID'] = branch_id_map[b['branchID']]
                 if b['parentID'] is not None:
@@ -472,7 +442,6 @@ class treeCreate:
                 if b.get('required_friend_id') is not None:
                     b['required_friend_id'] = branch_id_map.get(b['required_friend_id'])
 
-            # Insert branches
             for b in self.temp_tree.branches:
                 cur.execute("""
                     INSERT INTO branch (branchID, ownerID, parentID, branch_name, price, possibility, tools, friend, friendID)
@@ -500,7 +469,6 @@ class treeCreate:
         except Exception as e:
             messagebox.showerror("Duomenų bazės klaida", str(e), parent=self.subwin)
 
-    # --------------- Branch operations ---------------
     def add_description(self):
         dlg = treeDescription(self.subwin, self.temp_tree)
         self.subwin.wait_window(dlg.subwin)
@@ -536,7 +504,6 @@ class treeCreate:
 
     def add_branch(self, parent_node_id=None):
         branch_win = branchCreate(self.subwin, self.temp_tree, self)
-        # Preselect parent if clicked
         node_id_to_use = parent_node_id or self.selected_node_id
         if node_id_to_use and node_id_to_use != "root":
             selected_branch = next((b for b in self.temp_tree.branches if b['branchID'] == node_id_to_use), None)
@@ -546,7 +513,6 @@ class treeCreate:
         self.refresh_view()
         self.reassert_modal()
 
-    # --------------- Drawing ---------------
     def draw_node(self, node_id, text, x, y, min_width=100, min_height=30, fill="lightblue"):
         import textwrap
         import tkinter.font as tkfont
@@ -578,13 +544,11 @@ class treeCreate:
         self.canvas.delete("all")
         self.node_positions = {}
 
-        # Build children mapping
         children_map = {}
         for b in self.temp_tree.branches:
             parent = b['parentID'] or "root"
             children_map.setdefault(parent, []).append(b)
 
-        # Labels
         def label_for(b):
             parts = [b['branch_name']]
             if self.show_price.get():
@@ -599,13 +563,11 @@ class treeCreate:
         for b in self.temp_tree.branches:
             node_labels[b['branchID']] = label_for(b)
 
-        # Subtree width (slots)
         def compute_subtree_width(node_id):
             if node_id not in children_map:
                 return 1
             return sum(compute_subtree_width(c['branchID']) for c in children_map[node_id])
 
-        # Draw children recursively
         def draw_children(node_id, x_start, y):
             if node_id not in children_map:
                 return
@@ -622,7 +584,6 @@ class treeCreate:
 
                 self.draw_node(c['branchID'], node_labels[c['branchID']], c_x, c_y)
 
-                # Edge
                 px1, py1, px2, py2, *_ = self.node_positions[node_id][:4]
                 cx1, cy1, cx2, cy2, *_ = self.node_positions[c['branchID']][:4]
                 self.canvas.create_line((px1 + px2) / 2, py2, (cx1 + cx2) / 2, cy1, arrow=tk.LAST)
@@ -638,7 +599,6 @@ class treeCreate:
         self.draw_node("root", self.temp_tree.name, root_x, root_y)
         draw_children("root", root_x - total_width / 2, root_y)
 
-        # Friend connections
         for b in self.temp_tree.branches:
             rid = b.get('required_friend_id')
             if rid and rid in self.node_positions and b['branchID'] in self.node_positions:
@@ -666,7 +626,6 @@ class branchCreate:
         self.mod_win.lift()
         self.mod_win.focus_force()
 
-        # Middle-mouse panning proxies to main canvas (optional)
         self.mod_win.bind("<ButtonPress-2>", lambda e: self.tree_create_instance.start_pan(e))
         self.mod_win.bind("<B2-Motion>", lambda e: self.tree_create_instance.do_pan(e))
         self.mod_win.bind("<ButtonRelease-2>", lambda e: self.tree_create_instance.end_pan(e))
@@ -677,10 +636,8 @@ class branchCreate:
 
         tk.Label(self.mod_win, text="Pasirinkite tėvinę šaką").pack(pady=(10, 0))
 
-        # Build parent dropdown
         branches_by_id = {b['branchID']: b for b in self.temp_tree.branches}
 
-        # Group by level
         def get_level(branch):
             level = 0
             current = branch
@@ -729,7 +686,6 @@ class branchCreate:
                     self.parent_dropdown.set(parent_branch['branch_name'])
                     self._previous_selection = parent_branch['branch_name']
 
-        # Fields
         tk.Label(self.mod_win, text="Šakos pavadinimas").pack()
         self.branch_name_var = tk.StringVar()
         self.branch_name_entry = tk.Entry(self.mod_win, width=40, textvariable=self.branch_name_var)
@@ -806,6 +762,10 @@ class branchCreate:
             messagebox.showerror("Klaida", "Atakos kaina turi būti skaičius.", parent=self.mod_win)
             return
 
+        if not price > 0:
+            messagebox.showerror("Klaida", "Atakos kaina turi būti teigiamas skaičius.", parent=self.mod_win)
+            return
+
         parent_branch = self.parent_branch_map.get(parent_display)
         parent_id = None if parent_branch is None else parent_branch['branchID']
 
@@ -835,5 +795,4 @@ class branchCreate:
             self.temp_tree.branches.append(branch_data)
             messagebox.showinfo("Sėkmingai", f"Šaka '{name}' pridėta laikinai.", parent=self.mod_win)
 
-        # Close dialog; parent (treeCreate) will reassert modal after wait_window returns
         self.mod_win.destroy()

@@ -66,7 +66,9 @@ class treeChoose:
         if not tree_id:
             messagebox.showerror("Klaida", "Pasirinktas medis nerastas")
             return
-        modify_tree(self.window, tree_id, self)
+        self.window.grab_release()
+        self.window.withdraw()
+        modify_tree(self.master, tree_id, self)
 
 class modify_tree:
     def __init__(self, master, tree_id, tree_choose_instance=None):
@@ -75,13 +77,14 @@ class modify_tree:
         self.tree_id = tree_id
         self.master = master
         self.mod_win = Toplevel(master)
+        self.mod_win.lift()
+        self.mod_win.grab_set()
+        self.mod_win.focus_force()
+        self.mod_win.protocol("WM_DELETE_WINDOW", self.on_close)
         self.mod_win.state("zoomed")
         self._drag_data = {"x": 0, "y": 0}
         self.mod_win.title("Medžio valdymas")
         self.mod_win.geometry("1000x800")
-        self.set_modal_behavior(self.mod_win, master)
-        self.mod_win.grab_set()
-        self.mod_win.focus_force()
         self.result = None
         self.mod_win.protocol("WM_DELETE_WINDOW", self.on_close)
 
@@ -190,17 +193,6 @@ class modify_tree:
         except Exception as e:
             messagebox.showerror("Klaida", f"Nepavyko užkrauti medžio: {e}")
             return type("TempTree", (object,), {"tempID": "error", "name": "?", "description": "", "branches": []})()
-
-    def set_modal_behavior(self, window, parent):
-        def on_close(self):
-            self.mod_win.destroy()
-            if self.tree_choose_instance:
-                self.tree_choose_instance.window.deiconify()
-                self.tree_choose_instance.window.lift()
-                self.tree_choose_instance.window.focus_force()
-                self.tree_choose_instance.window.grab_set()
-
-        window.protocol("WM_DELETE_WINDOW", on_close)
 
     def refresh_view(self):
         self.canvas = None
@@ -733,7 +725,7 @@ class modify_tree:
         self.mod_window = Toplevel(self.mod_win)
         self.mod_window.title("Šakos modifikavimas")
         self.mod_window.geometry("300x350")
-        self.set_modal_behavior(self.mod_window, self.mod_win)
+        self.mod_window.lift()
         self.mod_window.grab_set()
         self.mod_window.focus_force()
         try:
@@ -815,9 +807,11 @@ class branchCreate:
         self.edit_branch = edit_branch
 
         self.mod_win = Toplevel(master)
+        self.mod_win.lift()
+        self.mod_win.grab_set()
+        self.mod_win.focus_force()
         self.mod_win.title("Šakų kūrimo/modifikavimo langas")
         self.mod_win.geometry("350x510")
-        self.mod_win.grab_set()
 
         self.mod_win.bind("<ButtonPress-2>", lambda e: self.tree_create_instance.start_pan(e))
         self.mod_win.bind("<B2-Motion>", lambda e: self.tree_create_instance.do_pan(e))
@@ -993,6 +987,10 @@ class branchCreate:
             price = float(price)
         except ValueError:
             messagebox.showerror("Klaida", "Atakos kaina turi būti skaičius.")
+            return
+
+        if not price > 0:
+            messagebox.showerror("Klaida", "Atakos kaina turi būti teigiamas skaičius.", parent=self.mod_win)
             return
 
         parent_branch = self.parent_branch_map.get(parent_display)
